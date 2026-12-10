@@ -22,29 +22,37 @@ Contains the foundational, generic building blocks shared across all application
 - **`shared-data`**: Core infrastructure (Ktor networking, Room databases, authentications).
 
 ### 2. The Application Shells (`apps/`)
-Each individual app (e.g., `apphide`, `calculator`) is an isolated feature ecosystem. 
-To share logic across Android, iOS, and Desktop *without* polluting the Core SDK, an app should ideally contain:
-- **`android/`**: The Android execution shell (`MainActivity.kt`).
-- **`ios/`**: The Xcode project for the iOS shell.
-- **`desktop/`**: The JVM wrapper for Windows/Mac/Linux execution.
-- **`shared/`**: *(Optional but recommended)* A specialized KMP library module containing the app's specific MVI Domain Logic and Compose UI screens (e.g., the Calculator math engine).
+Each individual app (`apphide`, `calculator`) is an isolated 3-platform feature ecosystem built on top of `dexstudio-core-sdk`:
+- **`shared/`**: KMP + Compose Multiplatform module containing the app's Clean Architecture domain use cases, MVI/MVVM `ViewModel`, Koin DI module, Compose UI screens, and iOS `MainViewController()` entry point (`android`, `iosArm64`, `iosSimulatorArm64`, `jvm`).
+- **`android/`**: Thin Android edge-to-edge execution shell (`MainActivity.kt`, Roborazzi screenshot tests).
+- **`desktop/`**: Thin Compose Desktop JVM execution shell (`Main.kt`).
+- **`ios/`**: Thin SwiftUI iOS execution shell (`iOSApp.swift`, `ContentView.swift`) embedding `ComposeUIViewController`.
 
 ---
 
 ## 🚀 Commands & Development Workflow
 
 ### 🟢 Running Apps
-To install and launch an app on a connected device/emulator via terminal, use the following generic command pattern (replace `<app_name>` with the folder name of your app, e.g., `apphide`, `calculator`, `todo-planner`):
 
+**Android** (install on connected device/emulator):
 ```bash
-.\gradlew :apps:<app_name>:android:installDebug
+./gradlew :apps:<app_name>:android:installDebug
 ```
-*(Note: To get Hot Reload/Live Edit, you must run the configuration directly through the Android Studio Play button!)*
+*(Replace `<app_name>` with `apphide` or `calculator`. For Hot Reload/Live Edit, launch directly from Android Studio.)*
 
-### 🔨 Building & Compiling
-To compile the Android APK without installing:
+**Desktop (Windows / macOS / Linux)**:
 ```bash
-.\gradlew :apps:<app_name>:android:assembleDebug
+./gradlew :apps:<app_name>:desktop:run
+```
+
+**iOS (macOS + Xcode)**:
+See `apps/<app_name>/ios/README.md` to link `:apps:<app_name>:shared:embedAndSignAppleFrameworkForXcode` into Xcode.
+
+### 🔨 Building & Testing
+To compile Android APKs, Desktop JVM apps, and run shared KMP unit tests:
+```bash
+./gradlew :apps:apphide:android:assembleDebug :apps:apphide:desktop:compileKotlin :apps:apphide:shared:jvmTest
+./gradlew :apps:calculator:android:assembleDebug :apps:calculator:desktop:compileKotlin :apps:calculator:shared:jvmTest
 ```
 
 ### 📸 UI Testing (Roborazzi Screenshots)
@@ -52,13 +60,13 @@ We use Roborazzi for blazing-fast, automated UI snapshot testing on the JVM (no 
 
 **1. Record Baseline Screenshots** (Run this when you intentionally change an app's UI):
 ```bash
-.\gradlew :apps:<app_name>:android:recordRoborazziDebug
+./gradlew :apps:<app_name>:android:recordRoborazziDebug
 ```
 *Screenshots are saved locally in the app module's `src/test/screenshots/` directory.*
 
 **2. Verify UI against Baseline** (Run this in CI to ensure no accidental UI regressions):
 ```bash
-.\gradlew :apps:<app_name>:android:verifyRoborazziDebug
+./gradlew :apps:<app_name>:android:verifyRoborazziDebug
 ```
 
 ---

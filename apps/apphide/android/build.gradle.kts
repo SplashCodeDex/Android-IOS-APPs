@@ -4,9 +4,7 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
-  alias(libs.plugins.roborazzi)
   alias(libs.plugins.google.services)
-  id("jacoco")
 }
 
 android {
@@ -44,8 +42,8 @@ android {
     }
   }
   compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
   }
   buildFeatures {
     compose = true
@@ -54,21 +52,18 @@ android {
   testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
+apply(from = "$rootDir/gradle/test-conventions.gradle.kts")
+
 googleServices {
   missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN
 }
 
-
-// Some unused dependencies are commented out below instead of being removed.
-// This makes it easy to add them back in the future if needed.
 dependencies {
-  implementation(project(":dexstudio-core-sdk:shared-ui"))
-  implementation(project(":dexstudio-core-sdk:shared-data"))
+  implementation(project(":apps:apphide:shared"))
   implementation(platform(libs.firebase.bom))
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.core.ktx)
-  implementation(libs.androidx.lifecycle.runtime.compose)
-  val composeBom = platform("androidx.compose:compose-bom:2024.04.01")
+  val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
   androidTestImplementation(composeBom)
   implementation("androidx.compose.ui:ui")
@@ -78,7 +73,6 @@ dependencies {
   implementation("androidx.compose.foundation:foundation")
   implementation("androidx.compose.foundation:foundation-layout")
   implementation(libs.androidx.lifecycle.runtime.ktx)
-  implementation(libs.androidx.lifecycle.viewmodel.compose)
   implementation(libs.koin.android)
   implementation(libs.koin.compose)
   implementation(libs.firebase.ai)

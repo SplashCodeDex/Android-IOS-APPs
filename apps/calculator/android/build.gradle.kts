@@ -10,11 +10,16 @@ android {
     defaultConfig {
         applicationId = "com.example.apptwo"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
     }
-    
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
     buildFeatures {
         compose = true
     }
@@ -24,10 +29,9 @@ android {
 apply(from = "$rootDir/gradle/test-conventions.gradle.kts")
 
 dependencies {
-    implementation(project(":dexstudio-core-sdk:shared-ui"))
-    implementation(project(":dexstudio-core-sdk:shared-data"))
-    
-    val composeBom = platform("androidx.compose:compose-bom:2024.04.01")
+    implementation(project(":apps:calculator:shared"))
+
+    val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)
     androidTestImplementation(composeBom)
     

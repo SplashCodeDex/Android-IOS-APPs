@@ -24,9 +24,13 @@ dependencyResolutionManagement {
 
 rootProject.name = "AppHide"
 
+include(":apps:apphide:shared")
 include(":apps:apphide:android")
 include(":apps:apphide:desktop")
+
+include(":apps:calculator:shared")
 include(":apps:calculator:android")
+include(":apps:calculator:desktop")
 
 val useLocalCore = true // Simulate local dev environment
 if (useLocalCore) {
