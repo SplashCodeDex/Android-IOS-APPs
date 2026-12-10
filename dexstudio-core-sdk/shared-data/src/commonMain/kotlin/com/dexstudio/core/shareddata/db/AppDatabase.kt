@@ -34,7 +34,7 @@ abstract class AppDatabase : RoomDatabase() {
 }
 
 // Room compiler generates the actual implementation for this expect declaration.
-@Suppress("NO_ACTUAL_FOR_EXPECT")
+@Suppress("NO_ACTUAL_FOR_EXPECT", "KotlinNoActualForExpect")
 expect object AppDatabaseConstructor : RoomDatabaseConstructor<AppDatabase> {
     override fun initialize(): AppDatabase
 }
