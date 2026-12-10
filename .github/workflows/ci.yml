@@ -55,8 +55,10 @@ jobs:
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             if [[ -n "${INPUT_APPS}" ]]; then
               ./scripts/detect-affected.sh --apps "${INPUT_APPS}" --github-output "$GITHUB_OUTPUT"
-            else
+            elif [[ "${INPUT_RUN_ALL}" == "true" ]]; then
               ./scripts/detect-affected.sh --all --github-output "$GITHUB_OUTPUT"
+            else
+              ./scripts/detect-affected.sh --diff-mode two-dot --base HEAD~1 --head HEAD --github-output "$GITHUB_OUTPUT"
             fi
           elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
             ./scripts/detect-affected.sh \

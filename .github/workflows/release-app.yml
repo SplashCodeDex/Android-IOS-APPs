@@ -372,6 +372,14 @@ jobs:
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
 
+      - name: Install Android SDK 37.2 (Windows, for KMP Android target configuration)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $sdkmanager = "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat"
+          "y`n" * 20 | & $sdkmanager --licenses | Out-Null
+          & $sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+
       - name: Package Desktop Installer (${{ matrix.format }})
         shell: bash
         run: |
@@ -486,12 +494,14 @@ jobs:
           PROFILE_PLIST="${{ runner.temp }}/profile.plist"
           security cms -D -i "${PROFILE_PATH}" > "${PROFILE_PLIST}"
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" "${PROFILE_PLIST}")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c "Print :Name" "${PROFILE_PLIST}")
 
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
           cp "${PROFILE_PATH}" "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
 
           echo "APPLE_SIGNING_KEYCHAIN=${KEYCHAIN_PATH}" >> "$GITHUB_ENV"
           echo "APPLE_PROFILE_UUID=${PROFILE_UUID}" >> "$GITHUB_ENV"
+          echo "APPLE_PROFILE_NAME=${PROFILE_NAME}" >> "$GITHUB_ENV"
 
       - name: Archive & export signed iOS IPA
         if: needs.resolve.outputs.ios_upload_testflight == 'true'
@@ -515,7 +525,7 @@ jobs:
             DEVELOPMENT_TEAM="${TEAM_ID}" \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="Apple Distribution" \
-            PROVISIONING_PROFILE_SPECIFIER="${APPLE_PROFILE_UUID}" \
+            PROVISIONING_PROFILE_SPECIFIER="${APPLE_PROFILE_NAME}" \
             archive
 
           cat > "${EXPORT_PLIST}" <<PLISTEOF
@@ -532,7 +542,7 @@ jobs:
               <key>provisioningProfiles</key>
               <dict>
                   <key>${BUNDLE_ID}</key>
-                  <string>${APPLE_PROFILE_UUID}</string>
+                  <string>${APPLE_PROFILE_NAME}</string>
               </dict>
           </dict>
           </plist>
