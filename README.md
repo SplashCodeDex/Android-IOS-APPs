@@ -1,82 +1,93 @@
-# DeXStudio Apps Collection
+# DeXStudio Multi-App Factory (KMP + Compose Multiplatform)
 
-Welcome to the DeXStudio Multi-App workspace. This repository houses a collection of 15+ powerful, specialized applications built on a shared Kotlin Multiplatform engine.
+DeXStudio is a scalable **Kotlin Multiplatform (KMP) + Compose Multiplatform** app factory designed to ship a large portfolio of native **Android, iOS, and Desktop** apps from a shared, reusable Core SDK.
 
-## 🌟 Featured Apps
-- **AppHide**: A secure vault for hiding your applications.
-- **Calculator**: A multiplatform edge-to-edge calculation engine.
-- **Passport Picture Generator**: An AI-powered tool to generate perfectly formatted passport photos.
-- **WhatsApp Status Saver**: A quick utility to save and manage WhatsApp statuses.
-- **Resume & Cover Letter Builder**: An AI-driven text generator with exportable templates for job applications.
-- **Reverse To-Do List**: An app that logs what you accomplished today, rather than just what you need to do.
-- **Receipt Scanner & Organizer**: Extracts data from receipts to track monthly spending.
-- *...and many more to come!*
-
-## 🏗 Architecture Overview
-
-This project uses a highly modular **Kotlin Multiplatform (KMP) + Compose Multiplatform** architecture. The structure is separated into a **Core SDK** and isolated **App Repositories**.
-
-### 1. The Core Engine (`dexstudio-core-sdk`)
-Contains the foundational, generic building blocks shared across all applications.
-- **`shared-ui`**: Design system tokens (colors, typography, spacing) and generic UI components (buttons, nav bars).
-- **`shared-data`**: Core infrastructure (Ktor networking, Room databases, authentications).
-
-### 2. The Application Shells (`apps/`)
-Each individual app (`apphide`, `calculator`) is an isolated 3-platform feature ecosystem built on top of `dexstudio-core-sdk`:
-- **`shared/`**: KMP + Compose Multiplatform module containing the app's Clean Architecture domain use cases, MVI/MVVM `ViewModel`, Koin DI module, Compose UI screens, and iOS `MainViewController()` entry point (`android`, `iosArm64`, `iosSimulatorArm64`, `jvm`).
-- **`android/`**: Thin Android edge-to-edge execution shell (`MainActivity.kt`, Roborazzi screenshot tests).
-- **`desktop/`**: Thin Compose Desktop JVM execution shell (`Main.kt`).
-- **`ios/`**: Thin SwiftUI iOS execution shell (`iOSApp.swift`, `ContentView.swift`) embedding `ComposeUIViewController`.
+## Featured Apps
+- **AppHide** (`apps/apphide`): Secure PIN vault app (Android, iOS, Desktop).
+- **Calculator** (`apps/calculator`): Multiplatform edge-to-edge calculation engine (Android, iOS, Desktop).
+- **Build more in seconds** with `./scripts/new-app.sh` (Fake Call, Keyboard, Timer, Clock, and more).
 
 ---
 
-## 🚀 Commands & Development Workflow
+## Architecture Overview
 
-### 🟢 Running Apps
+### 1. Core SDK (`dexstudio-core-sdk/`)
+Shared building blocks consumed by every app:
+- **`shared-ui`**: Reusable Compose Multiplatform design system (`DeXStudioTheme`, per-app `BrandThemeConfig` overrides, spacing/shape/typography tokens, animations, buttons, and cards).
+- **`shared-data`**: Multiplatform Ktor HTTP client, Kotlinx Serialization, Room 3.0 + Bundled SQLite driver, and Koin core DI modules (`androidCoreModule`, `iosCoreModule`, `desktopCoreModule`).
+- **`shared-preferences`**: Multiplatform Jetpack DataStore Preferences (`1.3.0`) behind an `AppPreferences` contract (`androidPreferencesModule`, `iosPreferencesModule`, `desktopPreferencesModule`) plus an `InMemoryAppPreferences` fake for tests.
+- **`shared-platform`**: Platform-native service abstractions behind Koin DI (`HapticFeedbackController`, `SoundFeedbackPlayer`, `ShareController`, `LocalNotificationScheduler`) plus reusable test fakes (`FakePlatformServices`).
+
+### 2. Per-App 3-Platform Shells (`apps/<app>/`)
+Every app follows Clean Architecture + MVI with thin platform shells:
+- **`shared/`**: KMP + Compose Multiplatform module (`android`, `jvm`, `iosArm64`, `iosSimulatorArm64` — never `iosX64`) holding domain state/actions/use cases, `ViewModel`, Koin DI module, per-app `BrandThemeConfig`, Compose UI screens, iOS `MainViewController()`, and `commonTest` unit tests.
+- **`android/`**: Thin edge-to-edge Android shell (`MainActivity.kt` calling `enableEdgeToEdge()`, `windowSoftInputMode="adjustResize"`, centralized Android SDK 37.2 / Java 17 conventions from root `build.gradle.kts`, and `gradle/test-conventions.gradle.kts` for Jacoco & Roborazzi).
+- **`desktop/`**: Thin Compose Desktop JVM shell (`Main.kt`, centralized JVM 17 & `src/jvmMain/kotlin` conventions from root `build.gradle.kts`).
+- **`ios/`**: Thin SwiftUI shell (`iOSApp.swift`, `ContentView.swift`, `Info.plist`) plus declarative **XcodeGen** `project.yml`.
+
+---
+
+## App Factory Workflow
+
+### Scaffold a New 3-Platform App in 1 Command
+```bash
+./scripts/new-app.sh fake-call "Fake Call" "#10B981"
+./scripts/new-app.sh timer "Focus Timer" "#FF6B00"
+```
+This creates `apps/<slug>/{shared,android,desktop,ios}` (wired to all 4 Core SDK modules, `BrandThemeConfig`, Koin DI, MVI ViewModel, Roborazzi test, KMP `commonTest`, and XcodeGen `project.yml`) and registers the app in `settings.gradle.kts`.
+
+### Fast Selective Gradle Builds (`-PactiveApp`)
+By default, Gradle loads all apps. When working on a single app in a 20+ app portfolio, pass `-PactiveApp` to load only `dexstudio-core-sdk` plus your target app(s):
+```bash
+./gradlew -PactiveApp=calculator :apps:calculator:android:assembleDebug
+./gradlew -PactiveApp=apphide,calculator :apps:apphide:shared:jvmTest :apps:calculator:shared:jvmTest
+```
+
+### Running Apps
 
 **Android** (install on connected device/emulator):
 ```bash
-./gradlew :apps:<app_name>:android:installDebug
-```
-*(Replace `<app_name>` with `apphide` or `calculator`. For Hot Reload/Live Edit, launch directly from Android Studio.)*
-
-**Desktop (Windows / macOS / Linux)**:
-```bash
-./gradlew :apps:<app_name>:desktop:run
+./gradlew -PactiveApp=<app_slug> :apps:<app_slug>:android:installDebug
 ```
 
-**iOS (macOS + Xcode)**:
-See `apps/<app_name>/ios/README.md` to link `:apps:<app_name>:shared:embedAndSignAppleFrameworkForXcode` into Xcode.
-
-### 🔨 Building & Testing
-To compile Android APKs, Desktop JVM apps, and run shared KMP unit tests:
+**Desktop (macOS / Windows / Linux)**:
 ```bash
-./gradlew :apps:apphide:android:assembleDebug :apps:apphide:desktop:compileKotlin :apps:apphide:shared:jvmTest
-./gradlew :apps:calculator:android:assembleDebug :apps:calculator:desktop:compileKotlin :apps:calculator:shared:jvmTest
+./gradlew -PactiveApp=<app_slug> :apps:<app_slug>:desktop:run
 ```
 
-### 📸 UI Testing (Roborazzi Screenshots)
-We use Roborazzi for blazing-fast, automated UI snapshot testing on the JVM (no emulator required).
-
-**1. Record Baseline Screenshots** (Run this when you intentionally change an app's UI):
+**iOS (macOS + XcodeGen)**:
 ```bash
-./gradlew :apps:<app_name>:android:recordRoborazziDebug
+cd apps/<app_slug>/ios
+xcodegen generate
+open <AppName>.xcodeproj
 ```
-*Screenshots are saved locally in the app module's `src/test/screenshots/` directory.*
 
-**2. Verify UI against Baseline** (Run this in CI to ensure no accidental UI regressions):
+### Building & Testing
 ```bash
-./gradlew :apps:<app_name>:android:verifyRoborazziDebug
+# Core SDK + shared KMP JVM unit tests
+./gradlew :dexstudio-core-sdk:shared-ui:jvmTest \
+  :dexstudio-core-sdk:shared-preferences:jvmTest \
+  :dexstudio-core-sdk:shared-platform:jvmTest \
+  :apps:apphide:shared:jvmTest \
+  :apps:calculator:shared:jvmTest
+
+# Desktop compilation & Android debug APKs
+./gradlew :apps:apphide:desktop:compileKotlin :apps:calculator:desktop:compileKotlin \
+  :apps:apphide:android:assembleDebug :apps:calculator:android:assembleDebug
+```
+
+### UI Snapshot Testing (Roborazzi)
+```bash
+# Record baselines after intentional UI changes
+./gradlew :apps:<app_slug>:android:recordRoborazziDebug
+
+# Verify against baselines (enforced in CI)
+./gradlew :apps:<app_slug>:android:verifyRoborazziDebug
 ```
 
 ---
 
-## 💻 Run Locally in Android Studio
-
-**Prerequisites:** [Android Studio](https://developer.android.com/studio) (Latest Stable or Ladybug)
-
-1. Open Android Studio.
-2. Select **Open** and choose the `Android-IOS-APPs` root directory.
-3. Allow Android Studio to run Gradle Sync and download dependencies.
-4. In the top toolbar, select your desired app from the Run Configurations dropdown (e.g., `apps.calculator.android`).
-5. Hit the **Play** button to build and launch the app on your emulator or physical device!
+## Continuous Integration
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request:
+- **Ubuntu runner**: Core SDK & app `jvmTest`, Desktop `compileKotlin`, Android `assembleDebug`, and Roborazzi visual verification.
+- **macOS runner**: iOS simulator `iosSimulatorArm64Test`, XcodeGen project generation, and full `xcodebuild` simulator builds linking the KMP frameworks.

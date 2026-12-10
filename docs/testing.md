@@ -59,3 +59,17 @@ Jacoco is integrated to provide test coverage metrics. It generates HTML/XML rep
 
 We strongly prefer **Fakes** (in-memory implementations of interfaces) over **Mocks**.
 Use Koin's `module { single<MyRepo> { FakeMyRepo() } }` to swap out production data layers with fakes during both unit tests and UI tests, ensuring robust, predictable behavior without network flakiness.
+
+### Built-in Core SDK Fakes
+- **`InMemoryAppPreferences`** (`:dexstudio-core-sdk:shared-preferences`): Drop-in fake for `AppPreferences` in `commonTest` and Android Koin tests.
+- **`FakeHapticFeedbackController`**, **`FakeSoundFeedbackPlayer`**, **`FakeShareController`**, **`FakeLocalNotificationScheduler`** (`:dexstudio-core-sdk:shared-platform`): Recording fakes for verifying tactile, audio, share, and notification behavior without platform dependencies.
+
+### Shared KMP Unit Tests (`commonTest`)
+```bash
+./gradlew :dexstudio-core-sdk:shared-ui:jvmTest \
+  :dexstudio-core-sdk:shared-preferences:jvmTest \
+  :dexstudio-core-sdk:shared-platform:jvmTest \
+  :apps:apphide:shared:jvmTest \
+  :apps:calculator:shared:jvmTest
+```
+

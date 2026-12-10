@@ -1,0 +1,127 @@
+name: DeXStudio KMP CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-and-desktop:
+    name: Android, Desktop & KMP JVM Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK 37
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
+
+      - name: Run Core SDK & Shared KMP JVM Tests
+        run: |
+          chmod +x gradlew
+          ./gradlew \
+            :dexstudio-core-sdk:shared-ui:jvmTest \
+            :dexstudio-core-sdk:shared-data:jvmTest \
+            :dexstudio-core-sdk:shared-preferences:jvmTest \
+            :dexstudio-core-sdk:shared-platform:jvmTest \
+            :apps:apphide:shared:jvmTest \
+            :apps:calculator:shared:jvmTest \
+            --stacktrace
+
+      - name: Compile Desktop JVM Apps
+        run: |
+          ./gradlew \
+            :apps:apphide:desktop:compileKotlin \
+            :apps:calculator:desktop:compileKotlin \
+            --stacktrace
+
+      - name: Assemble Android Debug APKs & Run Unit/Roborazzi Tests
+        run: |
+          ./gradlew \
+            :apps:apphide:android:assembleDebug \
+            :apps:calculator:android:assembleDebug \
+            :apps:apphide:android:verifyRoborazziDebug \
+            :apps:calculator:android:verifyRoborazziDebug \
+            --stacktrace
+
+  ios:
+    name: iOS KMP Frameworks & XcodeGen Build
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK 37 (for KMP Android target configuration)
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
+
+      - name: Run iOS Simulator KMP Unit Tests
+        run: |
+          chmod +x gradlew
+          ./gradlew \
+            :dexstudio-core-sdk:shared-ui:iosSimulatorArm64Test \
+            :dexstudio-core-sdk:shared-preferences:iosSimulatorArm64Test \
+            :dexstudio-core-sdk:shared-platform:iosSimulatorArm64Test \
+            :apps:apphide:shared:iosSimulatorArm64Test \
+            :apps:calculator:shared:iosSimulatorArm64Test \
+            --stacktrace
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build AppHide iOS App (XcodeGen + KMP Framework)
+        working-directory: apps/apphide/ios
+        run: |
+          xcodegen generate
+          xcodebuild \
+            -project AppHide.xcodeproj \
+            -scheme iosApp \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Build Calculator iOS App (XcodeGen + KMP Framework)
+        working-directory: apps/calculator/ios
+        run: |
+          xcodegen generate
+          xcodebuild \
+            -project Calculator.xcodeproj \
+            -scheme iosApp \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            build
