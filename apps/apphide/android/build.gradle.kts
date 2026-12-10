@@ -9,12 +9,9 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
     applicationId = "com.aistudio.arch.hjqzxm"
-    minSdk = 24
-    targetSdk = 36
     versionCode = 1
     versionName = "1.0"
 
@@ -41,15 +38,9 @@ android {
     debug {
     }
   }
-  compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-  }
   buildFeatures {
-    compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
 apply(from = "$rootDir/gradle/test-conventions.gradle.kts")

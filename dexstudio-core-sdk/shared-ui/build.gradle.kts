@@ -9,39 +9,47 @@ kotlin {
     jvm()
     android {
         namespace = "com.dexstudio.core.sharedui"
-        compileSdk = 36
+        compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 24
+        withHostTest {}
 
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
         }
     }
-    
+
     listOf(
         iosArm64(),
-        iosSimulatorArm64()
+        iosSimulatorArm64(),
     ).forEach { iosTarget ->
         iosTarget.binaries.framework {
             baseName = "shared_ui"
             isStatic = true
         }
     }
-    
+
     sourceSets {
         commonMain.dependencies {
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
-            implementation(compose.components.resources)
-            implementation(compose.components.uiToolingPreview)
-            
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.components.resources)
+            implementation(libs.compose.ui.tooling.preview)
+
             implementation(libs.jetbrains.navigation.compose)
             implementation(libs.coil3.compose)
             implementation(libs.coil3.network.ktor3)
             implementation(libs.koin.core)
             implementation(libs.koin.compose)
         }
+
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
     }
 }
 
+compose.resources {
+    packageOfResClass = "com.dexstudio.core.sharedui.resources"
+}

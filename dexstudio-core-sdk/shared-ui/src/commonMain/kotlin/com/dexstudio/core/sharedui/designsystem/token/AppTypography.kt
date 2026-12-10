@@ -7,8 +7,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import apphide.dexstudio_core_sdk.shared_ui.generated.resources.Res
-import apphide.dexstudio_core_sdk.shared_ui.generated.resources.*
+import com.dexstudio.core.sharedui.resources.Res
+import com.dexstudio.core.sharedui.resources.inter_bold
+import com.dexstudio.core.sharedui.resources.inter_regular
+import com.dexstudio.core.sharedui.resources.inter_semibold
 import org.jetbrains.compose.resources.Font
 
 @Composable

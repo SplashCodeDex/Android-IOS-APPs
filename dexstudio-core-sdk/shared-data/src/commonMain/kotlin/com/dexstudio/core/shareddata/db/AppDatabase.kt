@@ -27,7 +27,7 @@ interface AppConfigDao {
     suspend fun insertConfig(config: AppConfigEntity)
 }
 
-@Database(entities = [AppConfigEntity::class], version = 1)
+@Database(entities = [AppConfigEntity::class], version = 1, exportSchema = false)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun appConfigDao(): AppConfigDao

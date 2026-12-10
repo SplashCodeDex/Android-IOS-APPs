@@ -9,24 +9,24 @@ kotlin {
     jvm()
     android {
         namespace = "com.dexstudio.core.shareddata"
-        compileSdk = 36
+        compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 24
-        
+
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
         }
     }
-    
+
     listOf(
         iosArm64(),
-        iosSimulatorArm64()
+        iosSimulatorArm64(),
     ).forEach { iosTarget ->
         iosTarget.binaries.framework {
             baseName = "shared_data"
             isStatic = true
         }
     }
-    
+
     sourceSets {
         commonMain.dependencies {
             implementation(libs.ktor.client.core)
@@ -37,15 +37,13 @@ kotlin {
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.koin.core)
         }
-        
+
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
         }
-        
-        val jvmMain by getting {
-            dependencies {
-                implementation(libs.ktor.client.okhttp)
-            }
+
+        jvmMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
         }
         
         iosMain.dependencies {
