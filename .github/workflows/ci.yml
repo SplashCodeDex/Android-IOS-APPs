@@ -45,6 +45,7 @@ jobs:
             :dexstudio-core-sdk:shared-platform:jvmTest \
             :apps:apphide:shared:jvmTest \
             :apps:calculator:shared:jvmTest \
+            :apps:timer:shared:jvmTest \
             --stacktrace
 
       - name: Compile Desktop JVM Apps
@@ -52,6 +53,7 @@ jobs:
           ./gradlew \
             :apps:apphide:desktop:compileKotlin \
             :apps:calculator:desktop:compileKotlin \
+            :apps:timer:desktop:compileKotlin \
             --stacktrace
 
       - name: Assemble Android Debug APKs & Run Unit/Roborazzi Tests
@@ -59,8 +61,10 @@ jobs:
           ./gradlew \
             :apps:apphide:android:assembleDebug \
             :apps:calculator:android:assembleDebug \
+            :apps:timer:android:assembleDebug \
             :apps:apphide:android:verifyRoborazziDebug \
             :apps:calculator:android:verifyRoborazziDebug \
+            :apps:timer:android:verifyRoborazziDebug \
             --stacktrace
 
   ios:
@@ -95,6 +99,7 @@ jobs:
             :dexstudio-core-sdk:shared-platform:iosSimulatorArm64Test \
             :apps:apphide:shared:iosSimulatorArm64Test \
             :apps:calculator:shared:iosSimulatorArm64Test \
+            :apps:timer:shared:iosSimulatorArm64Test \
             --stacktrace
 
       - name: Install XcodeGen
@@ -119,6 +124,19 @@ jobs:
           xcodegen generate
           xcodebuild \
             -project Calculator.xcodeproj \
+            -scheme iosApp \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Build Focus Timer iOS App (XcodeGen + KMP Framework)
+        working-directory: apps/timer/ios
+        run: |
+          xcodegen generate
+          xcodebuild \
+            -project Timer.xcodeproj \
             -scheme iosApp \
             -sdk iphonesimulator \
             -destination "generic/platform=iOS Simulator" \

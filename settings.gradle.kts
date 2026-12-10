@@ -27,6 +27,7 @@ rootProject.name = "AppHide"
 val allApps = listOf(
     "apphide",
     "calculator",
+    "timer",
     // <new-app-insertion-point>
 )
 

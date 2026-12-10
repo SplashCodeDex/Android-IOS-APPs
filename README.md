@@ -5,7 +5,8 @@ DeXStudio is a scalable **Kotlin Multiplatform (KMP) + Compose Multiplatform** a
 ## Featured Apps
 - **AppHide** (`apps/apphide`): Secure PIN vault app (Android, iOS, Desktop).
 - **Calculator** (`apps/calculator`): Multiplatform edge-to-edge calculation engine (Android, iOS, Desktop).
-- **Build more in seconds** with `./scripts/new-app.sh` (Fake Call, Keyboard, Timer, Clock, and more).
+- **Focus Timer** (`apps/timer`): Multiplatform focus countdown timer with custom keypad presets, DataStore persistence, haptics, sound chimes, local alerts, and sharing (Android, iOS, Desktop).
+- **Build more in seconds** with `./scripts/new-app.sh` (Fake Call, Keyboard, Clock, and more).
 
 ---
 
@@ -13,7 +14,7 @@ DeXStudio is a scalable **Kotlin Multiplatform (KMP) + Compose Multiplatform** a
 
 ### 1. Core SDK (`dexstudio-core-sdk/`)
 Shared building blocks consumed by every app:
-- **`shared-ui`**: Reusable Compose Multiplatform design system (`DeXStudioTheme`, per-app `BrandThemeConfig` overrides, spacing/shape/typography tokens, animations, buttons, and cards).
+- **`shared-ui`**: Reusable Compose Multiplatform design system (`DeXStudioTheme`, per-app `BrandThemeConfig` overrides, spacing/shape/typography tokens, animations, buttons, cards, `DeXSettingsScreen`/`DeXSettingsSection`, `DeXEmptyState`, `DeXBottomSheet`, `DeXNumericKeypad`, and `DeXTimePickerDialer`).
 - **`shared-data`**: Multiplatform Ktor HTTP client, Kotlinx Serialization, Room 3.0 + Bundled SQLite driver, and Koin core DI modules (`androidCoreModule`, `iosCoreModule`, `desktopCoreModule`).
 - **`shared-preferences`**: Multiplatform Jetpack DataStore Preferences (`1.3.0`) behind an `AppPreferences` contract (`androidPreferencesModule`, `iosPreferencesModule`, `desktopPreferencesModule`) plus an `InMemoryAppPreferences` fake for tests.
 - **`shared-platform`**: Platform-native service abstractions behind Koin DI (`HapticFeedbackController`, `SoundFeedbackPlayer`, `ShareController`, `LocalNotificationScheduler`) plus reusable test fakes (`FakePlatformServices`).
