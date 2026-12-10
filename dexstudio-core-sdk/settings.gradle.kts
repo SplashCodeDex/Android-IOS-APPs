@@ -20,7 +20,14 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
     }
+    versionCatalogs {
+        create("libs") {
+            from(files("../gradle/libs.versions.toml"))
+        }
+    }
 }
 rootProject.name = "dexstudio-core-sdk"
 include(":shared-ui")
 include(":shared-data")
+include(":shared-preferences")
+include(":shared-platform")

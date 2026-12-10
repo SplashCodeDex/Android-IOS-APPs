@@ -11,11 +11,17 @@ import com.dexstudio.core.sharedui.designsystem.token.*
 @Composable
 fun DeXStudioTheme(
     useDarkTheme: Boolean = isSystemInDarkTheme(),
+    brandConfig: BrandThemeConfig = BrandThemeConfig.Default,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (useDarkTheme) DarkAppColorScheme else LightAppColorScheme
+    val baseColorScheme = if (useDarkTheme) DarkAppColorScheme else LightAppColorScheme
+    val colorScheme = if (useDarkTheme) {
+        brandConfig.darkColors.applyTo(baseColorScheme)
+    } else {
+        brandConfig.lightColors.applyTo(baseColorScheme)
+    }
     val textStyles = getAppTextStyles()
-    val shapes = AppShapes()
+    val shapes = brandConfig.shapes
 
     val m3Colors = if (useDarkTheme) {
         darkColorScheme(

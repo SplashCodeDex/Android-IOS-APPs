@@ -10,8 +10,9 @@ kotlin {
 
     android {
         namespace = "com.dexstudio.calculator.shared"
-        compileSdk = 36
+        compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 24
+        withHostTest {}
 
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
@@ -32,11 +33,13 @@ kotlin {
         commonMain.dependencies {
             api(project(":dexstudio-core-sdk:shared-ui"))
             api(project(":dexstudio-core-sdk:shared-data"))
+            api(project(":dexstudio-core-sdk:shared-preferences"))
+            api(project(":dexstudio-core-sdk:shared-platform"))
 
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.ui)
 
             implementation(libs.koin.core)
             implementation(libs.koin.core.viewmodel)

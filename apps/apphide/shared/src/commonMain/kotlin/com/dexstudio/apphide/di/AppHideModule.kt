@@ -3,6 +3,7 @@ package com.dexstudio.apphide.di
 import com.dexstudio.apphide.domain.ValidatePinUseCase
 import com.dexstudio.apphide.presentation.viewmodel.VaultLoginViewModel
 import com.dexstudio.core.shareddata.di.coreModule
+import com.dexstudio.core.sharedpreferences.di.sharedPreferencesModule
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
@@ -22,6 +23,6 @@ fun initAppHideKoin(
     if (KoinPlatform.getKoinOrNull() != null) return
     startKoin {
         appDeclaration()
-        modules(listOf(coreModule, appHideModule) + platformModules)
+        modules(listOf(coreModule, sharedPreferencesModule, appHideModule) + platformModules)
     }
 }

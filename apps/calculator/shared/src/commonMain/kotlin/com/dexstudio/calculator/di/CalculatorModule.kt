@@ -3,6 +3,7 @@ package com.dexstudio.calculator.di
 import com.dexstudio.calculator.domain.CalculateResultUseCase
 import com.dexstudio.calculator.presentation.viewmodel.CalculatorViewModel
 import com.dexstudio.core.shareddata.di.coreModule
+import com.dexstudio.core.sharedpreferences.di.sharedPreferencesModule
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
@@ -22,6 +23,6 @@ fun initCalculatorKoin(
     if (KoinPlatform.getKoinOrNull() != null) return
     startKoin {
         appDeclaration()
-        modules(listOf(coreModule, calculatorModule) + platformModules)
+        modules(listOf(coreModule, sharedPreferencesModule, calculatorModule) + platformModules)
     }
 }
