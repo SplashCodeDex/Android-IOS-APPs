@@ -1,0 +1,2 @@
+- Initial release of DeX Calculator with fast expression math and clean keypad layout.
+- Layout and dark mode polish.

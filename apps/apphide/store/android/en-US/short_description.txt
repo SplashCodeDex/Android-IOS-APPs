@@ -1,0 +1,1 @@
+Protect private notes and sensitive items behind a fast, local-first PIN vault.

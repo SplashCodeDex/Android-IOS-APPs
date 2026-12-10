@@ -83,7 +83,10 @@ mkdir -p \
     "$APP_DIR/android/src/main/res/values" \
     "$APP_DIR/android/src/test/java/$PACKAGE_PATH" \
     "$APP_DIR/desktop/src/jvmMain/kotlin" \
-    "$APP_DIR/ios/iosApp"
+    "$APP_DIR/ios/iosApp" \
+    "$APP_DIR/store/android/en-US" \
+    "$APP_DIR/store/android/whatsnew" \
+    "$APP_DIR/store/ios/en-US"
 
 # ---------------------------------------------------------------------------
 # 1. Shared KMP Module (:apps:<slug>:shared)
@@ -677,7 +680,7 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Deb,
             )
             packageName = "DeXStudio${PASCAL}"
-            packageVersion = "1.0.0"
+            packageVersion = providers.gradleProperty("desktopPackageVersion").orElse("1.0.0").get()
         }
     }
 }
@@ -829,7 +832,7 @@ targets:
             exit 0
           fi
           cd "\$SRCROOT/../../.."
-          ./gradlew :apps:${RAW_SLUG}:shared:embedAndSignAppleFrameworkForXcode
+          ./gradlew -PactiveApp=${RAW_SLUG} :apps:${RAW_SLUG}:shared:embedAndSignAppleFrameworkForXcode
 EOF
 
 cat > "$APP_DIR/ios/README.md" <<EOF
@@ -850,33 +853,54 @@ Thin SwiftUI shell embedding \`${FRAMEWORK_NAME}\` (exported from \`:apps:${RAW_
 EOF
 
 # ---------------------------------------------------------------------------
-# 5. Register app in root settings.gradle.kts
+# 5. Store Metadata-as-Code (apps/<slug>/store/)
 # ---------------------------------------------------------------------------
-SETTINGS_FILE="$ROOT_DIR/settings.gradle.kts"
-if grep -q "\"${RAW_SLUG}\"" "$SETTINGS_FILE"; then
-    echo "App '${RAW_SLUG}' is already registered in settings.gradle.kts."
-else
-    python3 - "$SETTINGS_FILE" "$RAW_SLUG" <<'PYEOF'
-import sys
+cat > "$APP_DIR/store/android/en-US/title.txt" <<EOF
+${DISPLAY_NAME}
+EOF
 
-settings_path, slug = sys.argv[1], sys.argv[2]
-with open(settings_path, "r", encoding="utf-8") as f:
-    content = f.read()
+cat > "$APP_DIR/store/android/en-US/short_description.txt" <<EOF
+Fast, focused ${DISPLAY_NAME} built with the DeXStudio multiplatform engine.
+EOF
 
-marker = "    // <new-app-insertion-point>"
-if marker not in content:
-    sys.stderr.write("Warning: Could not find app insertion marker in settings.gradle.kts; please add manually.\n")
-    sys.exit(0)
+cat > "$APP_DIR/store/android/en-US/full_description.txt" <<EOF
+${DISPLAY_NAME} delivers a clean, responsive experience built on the DeXStudio Kotlin Multiplatform and Compose Multiplatform stack.
 
-updated = content.replace(marker, f'    "{slug}",\n{marker}', 1)
-with open(settings_path, "w", encoding="utf-8") as f:
-    f.write(updated)
-PYEOF
-    echo "Registered '${RAW_SLUG}' in settings.gradle.kts."
-fi
+Key features:
+- Fast, distraction-free interface with adaptive light and dark themes
+- Offline-first local preferences persistence
+- Native tactile feedback and reliable performance across Android, iOS, and Desktop
+EOF
+
+cat > "$APP_DIR/store/android/whatsnew/whatsnew-en-US" <<EOF
+- Initial release of ${DISPLAY_NAME} on the DeXStudio multiplatform engine.
+- Clean adaptive interface with persistent local preferences.
+EOF
+
+cat > "$APP_DIR/store/ios/en-US/name.txt" <<EOF
+${DISPLAY_NAME}
+EOF
+
+cat > "$APP_DIR/store/ios/en-US/subtitle.txt" <<EOF
+Fast & Focused Everyday App
+EOF
+
+cat > "$APP_DIR/store/ios/en-US/description.txt" <<EOF
+${DISPLAY_NAME} delivers a clean, responsive experience built with the DeXStudio Kotlin Multiplatform engine.
+
+Key features:
+- Clean, distraction-free interface with adaptive light and dark themes
+- Offline-first local preferences persistence
+- Native tactile feedback and smooth everyday performance
+EOF
+
+cat > "$APP_DIR/store/ios/en-US/release_notes.txt" <<EOF
+- Initial release of ${DISPLAY_NAME}.
+EOF
 
 echo ""
 echo "Done! Created 3-platform KMP app at: apps/${RAW_SLUG}"
+echo "Auto-discovery: settings.gradle.kts, .github/workflows/ci.yml, and .github/workflows/release-app.yml pick up apps/${RAW_SLUG} automatically (zero central edits needed)."
 echo "Next steps:"
 echo "  ./gradlew -PactiveApp=${RAW_SLUG} :apps:${RAW_SLUG}:shared:jvmTest :apps:${RAW_SLUG}:desktop:compileKotlin :apps:${RAW_SLUG}:android:assembleDebug"
 echo "  ./gradlew -PactiveApp=${RAW_SLUG} :apps:${RAW_SLUG}:android:recordRoborazziDebug"

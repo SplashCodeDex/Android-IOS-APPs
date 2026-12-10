@@ -1,0 +1,582 @@
+name: Release DeXStudio App
+
+on:
+  push:
+    tags:
+      - 'apps/*/v*'
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "App slug under apps/ (e.g. apphide, calculator, timer)"
+        required: true
+        type: string
+      version_name:
+        description: "Override versionName (e.g. 1.2.0). Defaults to tag version or android/build.gradle.kts."
+        required: false
+        default: ""
+        type: string
+      version_code:
+        description: "Override Android versionCode / iOS build number. Defaults to github.run_number."
+        required: false
+        default: ""
+        type: string
+      platforms:
+        description: "Target platforms to build/release"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - android
+          - desktop
+          - ios
+          - android-and-desktop
+      android_play_track:
+        description: "Google Play track (requires ANDROID_KEYSTORE_* and GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secrets)"
+        required: false
+        default: "none"
+        type: choice
+        options:
+          - none
+          - internal
+          - alpha
+          - beta
+          - production
+      android_play_status:
+        description: "Google Play release status"
+        required: false
+        default: "draft"
+        type: choice
+        options:
+          - draft
+          - completed
+      ios_upload_testflight:
+        description: "Archive signed IPA and upload to TestFlight (requires Apple signing & App Store Connect secrets)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Resolve Release Target & Metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.meta.outputs.app }}
+      version_name: ${{ steps.meta.outputs.version_name }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      desktop_version: ${{ steps.meta.outputs.desktop_version }}
+      android_application_id: ${{ steps.meta.outputs.android_application_id }}
+      ios_project_name: ${{ steps.meta.outputs.ios_project_name }}
+      ios_bundle_id: ${{ steps.meta.outputs.ios_bundle_id }}
+      run_android: ${{ steps.meta.outputs.run_android }}
+      run_desktop: ${{ steps.meta.outputs.run_desktop }}
+      run_ios: ${{ steps.meta.outputs.run_ios }}
+      play_track: ${{ steps.meta.outputs.play_track }}
+      play_status: ${{ steps.meta.outputs.play_status }}
+      ios_upload_testflight: ${{ steps.meta.outputs.ios_upload_testflight }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Resolve app slug, version, and target platforms
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+          INPUT_APP: ${{ inputs.app }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_PLATFORMS: ${{ inputs.platforms }}
+          INPUT_PLAY_TRACK: ${{ inputs.android_play_track }}
+          INPUT_PLAY_STATUS: ${{ inputs.android_play_status }}
+          INPUT_IOS_TESTFLIGHT: ${{ inputs.ios_upload_testflight }}
+        run: |
+          python3 <<'PYEOF'
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          event_name = os.environ["EVENT_NAME"]
+          ref_name = os.environ["REF_NAME"]
+          run_number = os.environ["RUN_NUMBER"]
+
+          if event_name == "push" and ref_name.startswith("apps/"):
+              m = re.fullmatch(r"apps/([a-z][a-z0-9-]*)/v(.+)", ref_name)
+              if not m:
+                  print(f"Error: Tag '{ref_name}' must match apps/<slug>/v<version>.", file=sys.stderr)
+                  sys.exit(1)
+              app_slug, version_name = m.group(1), m.group(2).strip()
+              version_code = run_number
+              platforms = "all"
+              play_track = "none"
+              play_status = "draft"
+              ios_testflight = "false"
+          else:
+              app_slug = os.environ["INPUT_APP"].strip()
+              version_name = os.environ["INPUT_VERSION_NAME"].strip()
+              version_code = os.environ["INPUT_VERSION_CODE"].strip() or run_number
+              platforms = (os.environ["INPUT_PLATFORMS"].strip() or "all")
+              play_track = (os.environ["INPUT_PLAY_TRACK"].strip() or "none")
+              play_status = (os.environ["INPUT_PLAY_STATUS"].strip() or "draft")
+              ios_testflight = "true" if os.environ["INPUT_IOS_TESTFLIGHT"].lower() == "true" else "false"
+
+          if not re.fullmatch(r"[a-z][a-z0-9-]*", app_slug):
+              print(f"Error: Invalid app slug '{app_slug}'.", file=sys.stderr)
+              sys.exit(1)
+
+          app_dir = Path("apps") / app_slug
+          required_files = [
+              app_dir / "shared" / "build.gradle.kts",
+              app_dir / "android" / "build.gradle.kts",
+              app_dir / "desktop" / "build.gradle.kts",
+              app_dir / "ios" / "project.yml",
+          ]
+          missing = [str(p) for p in required_files if not p.is_file()]
+          if missing:
+              print(f"Error: App '{app_slug}' is incomplete or missing. Missing files: {missing}", file=sys.stderr)
+              sys.exit(1)
+
+          android_gradle = (app_dir / "android" / "build.gradle.kts").read_text(encoding="utf-8")
+          app_id_match = re.search(r'applicationId\s*=\s*"([^"]+)"', android_gradle)
+          if not app_id_match:
+              print(f"Error: Could not parse applicationId from {app_dir}/android/build.gradle.kts", file=sys.stderr)
+              sys.exit(1)
+          android_app_id = app_id_match.group(1)
+
+          if not version_name:
+              ver_match = re.search(r'versionName\s*=\s*"([^"]+)"', android_gradle)
+              version_name = ver_match.group(1) if ver_match else "1.0.0"
+
+          if not version_code.isdigit() or int(version_code) <= 0:
+              print(f"Error: Invalid version_code '{version_code}'. Must be a positive integer.", file=sys.stderr)
+              sys.exit(1)
+
+          # Normalize Desktop version to strict MAJOR.MINOR.PATCH (MAJOR >= 1) for jpackage.
+          base_ver = re.split(r"[-+]", version_name, maxsplit=1)[0]
+          numeric_parts = [int(p) for p in re.findall(r"\d+", base_ver)]
+          while len(numeric_parts) < 3:
+              numeric_parts.append(0)
+          major, minor, patch = numeric_parts[:3]
+          if major < 1:
+              major = 1
+          desktop_version = f"{major}.{minor}.{patch}"
+
+          project_yml = (app_dir / "ios" / "project.yml").read_text(encoding="utf-8")
+          ios_name_match = re.search(r"^name:\s*(\S+)", project_yml, flags=re.MULTILINE)
+          if not ios_name_match:
+              print(f"Error: Could not parse name from {app_dir}/ios/project.yml", file=sys.stderr)
+              sys.exit(1)
+          ios_project_name = ios_name_match.group(1)
+
+          ios_bundle_match = re.search(r"PRODUCT_BUNDLE_IDENTIFIER:\s*(\S+)", project_yml)
+          if not ios_bundle_match:
+              print(f"Error: Could not parse PRODUCT_BUNDLE_IDENTIFIER from {app_dir}/ios/project.yml", file=sys.stderr)
+              sys.exit(1)
+          ios_bundle_id = ios_bundle_match.group(1)
+
+          run_android = platforms in {"all", "android", "android-and-desktop"}
+          run_desktop = platforms in {"all", "desktop", "android-and-desktop"}
+          run_ios = platforms in {"all", "ios"}
+
+          outputs = {
+              "app": app_slug,
+              "version_name": version_name,
+              "version_code": version_code,
+              "desktop_version": desktop_version,
+              "android_application_id": android_app_id,
+              "ios_project_name": ios_project_name,
+              "ios_bundle_id": ios_bundle_id,
+              "run_android": "true" if run_android else "false",
+              "run_desktop": "true" if run_desktop else "false",
+              "run_ios": "true" if run_ios else "false",
+              "play_track": play_track,
+              "play_status": play_status,
+              "ios_upload_testflight": ios_testflight,
+          }
+
+          gh_out = os.environ.get("GITHUB_OUTPUT")
+          if gh_out:
+              with open(gh_out, "a", encoding="utf-8") as fh:
+                  for k, v in outputs.items():
+                      fh.write(f"{k}={v}\n")
+
+          for k, v in outputs.items():
+              print(f"{k}={v}")
+          PYEOF
+
+      - name: Write release plan summary
+        run: |
+          {
+            echo "### DeXStudio Release Plan: \`${{ steps.meta.outputs.app }}\`"
+            echo ""
+            echo "| Setting | Value |"
+            echo "| --- | --- |"
+            echo "| App slug | \`${{ steps.meta.outputs.app }}\` |"
+            echo "| Version name | \`${{ steps.meta.outputs.version_name }}\` |"
+            echo "| Build / versionCode | \`${{ steps.meta.outputs.version_code }}\` |"
+            echo "| Desktop packageVersion | \`${{ steps.meta.outputs.desktop_version }}\` |"
+            echo "| Android applicationId | \`${{ steps.meta.outputs.android_application_id }}\` |"
+            echo "| iOS bundleId | \`${{ steps.meta.outputs.ios_bundle_id }}\` |"
+            echo "| Build Android / Play track | \`${{ steps.meta.outputs.run_android }}\` / \`${{ steps.meta.outputs.play_track }}\` (\`${{ steps.meta.outputs.play_status }}\`) |"
+            echo "| Build Desktop | \`${{ steps.meta.outputs.run_desktop }}\` |"
+            echo "| Build iOS / TestFlight upload | \`${{ steps.meta.outputs.run_ios }}\` / \`${{ steps.meta.outputs.ios_upload_testflight }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android:
+    name: Android Release (${{ needs.resolve.outputs.app }})
+    needs: resolve
+    if: needs.resolve.outputs.run_android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Prepare Android release signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PLAY_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_TRACK: ${{ needs.resolve.outputs.play_track }}
+        run: |
+          if [[ "${PLAY_TRACK}" != "none" ]]; then
+            if [[ -z "${KEYSTORE_B64}" || -z "${STORE_PASS}" || -z "${KEY_ALIAS}" || -z "${KEY_PASS}" ]]; then
+              echo "::error::Google Play upload requested (track=${PLAY_TRACK}), but ANDROID_KEYSTORE_BASE64, ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, or ANDROID_KEY_PASSWORD secret is missing."
+              exit 1
+            fi
+            if [[ -z "${PLAY_JSON}" ]]; then
+              echo "::error::Google Play upload requested (track=${PLAY_TRACK}), but GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secret is missing."
+              exit 1
+            fi
+          fi
+
+          if [[ -n "${KEYSTORE_B64}" ]]; then
+            KEYSTORE_FILE="${{ runner.temp }}/release-keystore.jks"
+            printf '%s' "${KEYSTORE_B64}" | base64 --decode > "${KEYSTORE_FILE}"
+            echo "ANDROID_KEYSTORE_PATH=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not configured; building unsigned Android release artifacts for staging."
+          fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install Android SDK 37.2
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
+
+      - name: Run app unit & Roborazzi tests
+        run: |
+          chmod +x gradlew
+          ./gradlew -PactiveApp="${{ needs.resolve.outputs.app }}" \
+            ":apps:${{ needs.resolve.outputs.app }}:shared:jvmTest" \
+            ":apps:${{ needs.resolve.outputs.app }}:android:verifyRoborazziDebug" \
+            --stacktrace
+
+      - name: Build Android Release AAB & APK
+        env:
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew -PactiveApp="${{ needs.resolve.outputs.app }}" \
+            -PappVersionCode="${{ needs.resolve.outputs.version_code }}" \
+            -PappVersionName="${{ needs.resolve.outputs.version_name }}" \
+            ":apps:${{ needs.resolve.outputs.app }}:android:bundleRelease" \
+            ":apps:${{ needs.resolve.outputs.app }}:android:assembleRelease" \
+            --stacktrace
+
+      - name: Upload Android release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.resolve.outputs.app }}-android-v${{ needs.resolve.outputs.version_name }}-${{ needs.resolve.outputs.version_code }}
+          path: |
+            apps/${{ needs.resolve.outputs.app }}/android/build/outputs/bundle/release/*.aab
+            apps/${{ needs.resolve.outputs.app }}/android/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload AAB to Google Play Console
+        if: needs.resolve.outputs.play_track != 'none'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ needs.resolve.outputs.android_application_id }}
+          releaseFiles: apps/${{ needs.resolve.outputs.app }}/android/build/outputs/bundle/release/*.aab
+          releaseName: ${{ needs.resolve.outputs.version_name }} (${{ needs.resolve.outputs.version_code }})
+          track: ${{ needs.resolve.outputs.play_track }}
+          status: ${{ needs.resolve.outputs.play_status }}
+          whatsNewDirectory: apps/${{ needs.resolve.outputs.app }}/store/android/whatsnew
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/release-keystore.jks"
+
+  desktop:
+    name: Desktop Release (${{ needs.resolve.outputs.app }} - ${{ matrix.format }})
+    needs: resolve
+    if: needs.resolve.outputs.run_desktop == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            format: deb
+            gradle_task: packageDeb
+            dist_dir: deb
+          - os: macos-15
+            format: dmg
+            gradle_task: packageDmg
+            dist_dir: dmg
+          - os: windows-latest
+            format: msi
+            gradle_task: packageMsi
+            dist_dir: msi
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install Android SDK 37.2 (for KMP Android target configuration)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
+
+      - name: Package Desktop Installer (${{ matrix.format }})
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew -PactiveApp="${{ needs.resolve.outputs.app }}" \
+            -PdesktopPackageVersion="${{ needs.resolve.outputs.desktop_version }}" \
+            ":apps:${{ needs.resolve.outputs.app }}:desktop:${{ matrix.gradle_task }}" \
+            --stacktrace
+
+      - name: Upload Desktop Installer (${{ matrix.format }})
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.resolve.outputs.app }}-desktop-${{ matrix.format }}-v${{ needs.resolve.outputs.desktop_version }}
+          path: apps/${{ needs.resolve.outputs.app }}/desktop/build/compose/binaries/main/${{ matrix.dist_dir }}/*
+          if-no-files-found: error
+          retention-days: 30
+
+  ios:
+    name: iOS Release (${{ needs.resolve.outputs.app }})
+    needs: resolve
+    if: needs.resolve.outputs.run_ios == 'true'
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install Android SDK 37.2 (for KMP Android target configuration)
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
+
+      - name: Run iOS Simulator KMP Unit Tests
+        run: |
+          chmod +x gradlew
+          ./gradlew -PactiveApp="${{ needs.resolve.outputs.app }}" \
+            ":apps:${{ needs.resolve.outputs.app }}:shared:iosSimulatorArm64Test" \
+            --stacktrace
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: apps/${{ needs.resolve.outputs.app }}/ios
+        run: xcodegen generate
+
+      - name: Build unsigned Release iOS Simulator verification
+        if: needs.resolve.outputs.ios_upload_testflight != 'true'
+        working-directory: apps/${{ needs.resolve.outputs.app }}/ios
+        run: |
+          xcodebuild \
+            -project "${{ needs.resolve.outputs.ios_project_name }}.xcodeproj" \
+            -scheme iosApp \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -configuration Release \
+            MARKETING_VERSION="${{ needs.resolve.outputs.version_name }}" \
+            CURRENT_PROJECT_VERSION="${{ needs.resolve.outputs.version_code }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Validate Apple signing & App Store Connect secrets
+        if: needs.resolve.outputs.ios_upload_testflight == 'true'
+        env:
+          CERT_B64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          CERT_PASS: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          PROFILE_B64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          ASC_KEY_B64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+        run: |
+          for var in CERT_B64 CERT_PASS PROFILE_B64 TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_B64; do
+            if [[ -z "${!var}" ]]; then
+              echo "::error::TestFlight upload requested, but required Apple secret for ${var} is missing."
+              exit 1
+            fi
+          done
+
+      - name: Import Apple distribution certificate & provisioning profile
+        if: needs.resolve.outputs.ios_upload_testflight == 'true'
+        env:
+          CERT_B64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          CERT_PASS: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          PROFILE_B64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          KEYCHAIN_PATH="${{ runner.temp }}/app-signing.keychain-db"
+          KEYCHAIN_PASS="$(openssl rand -hex 16)"
+          CERT_PATH="${{ runner.temp }}/distribution.p12"
+          PROFILE_PATH="${{ runner.temp }}/app.mobileprovision"
+
+          printf '%s' "${CERT_B64}" | base64 --decode > "${CERT_PATH}"
+          printf '%s' "${PROFILE_B64}" | base64 --decode > "${PROFILE_PATH}"
+
+          security create-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+          security set-keychain-settings -lut 21600 "${KEYCHAIN_PATH}"
+          security unlock-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+          security import "${CERT_PATH}" -P "${CERT_PASS}" -A -t cert -f pkcs12 -k "${KEYCHAIN_PATH}"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -k "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+          security list-keychain -d user -s "${KEYCHAIN_PATH}" login.keychain-db
+
+          PROFILE_PLIST="${{ runner.temp }}/profile.plist"
+          security cms -D -i "${PROFILE_PATH}" > "${PROFILE_PLIST}"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" "${PROFILE_PLIST}")
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "${PROFILE_PATH}" "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+
+          echo "APPLE_SIGNING_KEYCHAIN=${KEYCHAIN_PATH}" >> "$GITHUB_ENV"
+          echo "APPLE_PROFILE_UUID=${PROFILE_UUID}" >> "$GITHUB_ENV"
+
+      - name: Archive & export signed iOS IPA
+        if: needs.resolve.outputs.ios_upload_testflight == 'true'
+        working-directory: apps/${{ needs.resolve.outputs.app }}/ios
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          BUNDLE_ID: ${{ needs.resolve.outputs.ios_bundle_id }}
+        run: |
+          ARCHIVE_PATH="${{ runner.temp }}/${{ needs.resolve.outputs.ios_project_name }}.xcarchive"
+          EXPORT_DIR="${{ runner.temp }}/export"
+          EXPORT_PLIST="${{ runner.temp }}/ExportOptions.plist"
+
+          xcodebuild \
+            -project "${{ needs.resolve.outputs.ios_project_name }}.xcodeproj" \
+            -scheme iosApp \
+            -sdk iphoneos \
+            -configuration Release \
+            -archivePath "${ARCHIVE_PATH}" \
+            MARKETING_VERSION="${{ needs.resolve.outputs.version_name }}" \
+            CURRENT_PROJECT_VERSION="${{ needs.resolve.outputs.version_code }}" \
+            DEVELOPMENT_TEAM="${TEAM_ID}" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="${APPLE_PROFILE_UUID}" \
+            archive
+
+          cat > "${EXPORT_PLIST}" <<PLISTEOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>method</key>
+              <string>app-store-connect</string>
+              <key>teamID</key>
+              <string>${TEAM_ID}</string>
+              <key>signingStyle</key>
+              <string>manual</string>
+              <key>provisioningProfiles</key>
+              <dict>
+                  <key>${BUNDLE_ID}</key>
+                  <string>${APPLE_PROFILE_UUID}</string>
+              </dict>
+          </dict>
+          </plist>
+          PLISTEOF
+
+          xcodebuild -exportArchive \
+            -archivePath "${ARCHIVE_PATH}" \
+            -exportPath "${EXPORT_DIR}" \
+            -exportOptionsPlist "${EXPORT_PLIST}"
+
+      - name: Upload signed IPA artifact
+        if: needs.resolve.outputs.ios_upload_testflight == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.resolve.outputs.app }}-ios-v${{ needs.resolve.outputs.version_name }}-${{ needs.resolve.outputs.version_code }}
+          path: ${{ runner.temp }}/export/*.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload IPA to TestFlight (App Store Connect)
+        if: needs.resolve.outputs.ios_upload_testflight == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          ASC_KEY_B64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+        run: |
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s' "${ASC_KEY_B64}" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          IPA_FILE=$(find "${{ runner.temp }}/export" -name "*.ipa" | head -n 1)
+          if [[ -z "${IPA_FILE}" ]]; then
+            echo "::error::No .ipa file found in ${{ runner.temp }}/export"
+            exit 1
+          fi
+          xcrun altool --upload-app \
+            --type ios \
+            --file "${IPA_FILE}" \
+            --apiKey "${ASC_KEY_ID}" \
+            --apiIssuer "${ASC_ISSUER_ID}"
+
+      - name: Clean up Apple signing credentials
+        if: always() && needs.resolve.outputs.ios_upload_testflight == 'true'
+        run: |
+          if [[ -n "${APPLE_SIGNING_KEYCHAIN:-}" && -f "${APPLE_SIGNING_KEYCHAIN}" ]]; then
+            security delete-keychain "${APPLE_SIGNING_KEYCHAIN}" || true
+          fi
+          rm -f "${{ runner.temp }}/distribution.p12" "${{ runner.temp }}/app.mobileprovision" "${{ runner.temp }}/profile.plist"
+          rm -rf "$HOME/.appstoreconnect/private_keys"

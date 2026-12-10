@@ -1,0 +1,2 @@
+- Initial release of Focus Timer with custom keypad presets, sound chimes, and completion alerts.
+- Stability and layout refinements.

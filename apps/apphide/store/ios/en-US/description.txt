@@ -1,0 +1,6 @@
+AppHide gives you a clean, private vault protected by a responsive PIN keypad and local-first storage.
+
+Key features:
+- Fast PIN unlock flow with tactile feedback
+- Clean, distraction-free interface designed for everyday privacy
+- Local-first preferences and reliable offline operation

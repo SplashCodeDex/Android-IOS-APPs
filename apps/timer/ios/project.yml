@@ -36,4 +36,4 @@ targets:
             exit 0
           fi
           cd "$SRCROOT/../../.."
-          ./gradlew :apps:timer:shared:embedAndSignAppleFrameworkForXcode
+          ./gradlew -PactiveApp=timer :apps:timer:shared:embedAndSignAppleFrameworkForXcode

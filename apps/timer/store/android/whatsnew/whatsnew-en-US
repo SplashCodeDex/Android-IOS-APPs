@@ -1,0 +1,3 @@
+- Initial release of Focus Timer on the DeXStudio multiplatform engine.
+- Added custom timer keypad, focus presets, haptic/audio chimes, and completion alerts.
+- Dark and light theme support across mobile and desktop.

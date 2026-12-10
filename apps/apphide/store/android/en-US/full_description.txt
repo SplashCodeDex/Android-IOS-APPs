@@ -1,0 +1,7 @@
+AppHide gives you a clean, private vault protected by a responsive PIN keypad and local-first storage.
+
+Key features:
+- Fast PIN unlock flow with tactile feedback
+- Clean, distraction-free interface built with DeXStudio Design System
+- Offline-first preferences and local vault persistence
+- Consistent experience across Android, iOS, and Desktop

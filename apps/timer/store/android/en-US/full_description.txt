@@ -1,0 +1,7 @@
+Focus Timer helps you structure deep work sessions, breaks, and daily routines without clutter.
+
+Key features:
+- Custom keypad and time dialer for fast timer setup
+- Saved focus presets persisted across launches
+- Gentle chime, haptic feedback, and local notifications on completion
+- Quick session summary sharing across Android, iOS, and Desktop

@@ -24,25 +24,33 @@ dependencyResolutionManagement {
 
 rootProject.name = "AppHide"
 
-val allApps = listOf(
-    "apphide",
-    "calculator",
-    "timer",
-    // <new-app-insertion-point>
-)
-
-// Selective app loading: pass -PactiveApp=calculator (or comma-separated list)
-// to include only the Core SDK + chosen app(s) for fast sync at 20+ apps.
-val activeAppProperty = providers.gradleProperty("activeApp").orNull?.trim().orEmpty()
-val appsToInclude = if (activeAppProperty.isBlank()) {
-    allApps
-} else {
-    val requested = activeAppProperty.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-    val unknown = requested - allApps.toSet()
-    require(unknown.isEmpty()) {
-        "Unknown app(s) in -PactiveApp=$activeAppProperty: $unknown. Available apps: $allApps"
+// Auto-discover 3-platform apps under apps/<slug>/ so scaling to 100+ apps requires zero central registry edits.
+val allApps = file("apps")
+    .listFiles()
+    ?.filter { dir ->
+        dir.isDirectory &&
+            file("apps/${dir.name}/shared/build.gradle.kts").isFile &&
+            file("apps/${dir.name}/android/build.gradle.kts").isFile &&
+            file("apps/${dir.name}/desktop/build.gradle.kts").isFile
     }
-    requested
+    ?.map { it.name }
+    ?.sorted()
+    ?: emptyList()
+
+// Selective app loading: pass -PactiveApp=calculator (or comma-separated list, or -PactiveApp=none for Core SDK only)
+// to include only the Core SDK + chosen app(s) for fast sync at 100+ apps.
+val activeAppProperty = providers.gradleProperty("activeApp").orNull?.trim().orEmpty()
+val appsToInclude = when {
+    activeAppProperty.isBlank() -> allApps
+    activeAppProperty.equals("none", ignoreCase = true) -> emptyList()
+    else -> {
+        val requested = activeAppProperty.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val unknown = requested - allApps.toSet()
+        require(unknown.isEmpty()) {
+            "Unknown app(s) in -PactiveApp=$activeAppProperty: $unknown. Available apps: $allApps"
+        }
+        requested
+    }
 }
 
 appsToInclude.forEach { app ->

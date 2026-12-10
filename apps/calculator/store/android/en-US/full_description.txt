@@ -1,0 +1,7 @@
+DeX Calculator delivers quick, reliable everyday calculations in an edge-to-edge layout built for speed and clarity.
+
+Key features:
+- Responsive arithmetic engine with clear expression formatting
+- Large, easy-to-hit keypad controls with zero visual clutter
+- Edge-to-edge layout with light and dark theme support
+- Consistent multiplatform experience across Android, iOS, and Desktop

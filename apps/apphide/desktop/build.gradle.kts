@@ -22,7 +22,7 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Deb,
             )
             packageName = "DeXStudioAppHide"
-            packageVersion = "1.0.0"
+            packageVersion = providers.gradleProperty("desktopPackageVersion").orElse("1.0.0").get()
         }
     }
 }

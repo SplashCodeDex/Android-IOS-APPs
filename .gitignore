@@ -24,3 +24,11 @@ debug.keystore
 */iosApp/*.xcodeproj/xcuserdata/
 */iosApp/*.xcodeproj/project.xcworkspace/xcuserdata/
 apps/*/ios/*.xcodeproj/
+
+# Release Signing & Store Secrets
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+play-service-account.json
+

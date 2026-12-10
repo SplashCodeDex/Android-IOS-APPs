@@ -36,4 +36,4 @@ targets:
             exit 0
           fi
           cd "$SRCROOT/../../.."
-          ./gradlew :apps:calculator:shared:embedAndSignAppleFrameworkForXcode
+          ./gradlew -PactiveApp=calculator :apps:calculator:shared:embedAndSignAppleFrameworkForXcode

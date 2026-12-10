@@ -36,4 +36,4 @@ targets:
             exit 0
           fi
           cd "$SRCROOT/../../.."
-          ./gradlew :apps:apphide:shared:embedAndSignAppleFrameworkForXcode
+          ./gradlew -PactiveApp=apphide :apps:apphide:shared:embedAndSignAppleFrameworkForXcode

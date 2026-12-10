@@ -1,0 +1,2 @@
+- Initial release of AppHide with PIN lock protection and local preferences.
+- Performance and UI refinements.

@@ -35,13 +35,14 @@ Every app follows Clean Architecture + MVI with thin platform shells:
 ./scripts/new-app.sh fake-call "Fake Call" "#10B981"
 ./scripts/new-app.sh timer "Focus Timer" "#FF6B00"
 ```
-This creates `apps/<slug>/{shared,android,desktop,ios}` (wired to all 4 Core SDK modules, `BrandThemeConfig`, Koin DI, MVI ViewModel, Roborazzi test, KMP `commonTest`, and XcodeGen `project.yml`) and registers the app in `settings.gradle.kts`.
+This creates `apps/<slug>/{shared,android,desktop,ios,store}` (wired to all 4 Core SDK modules, `BrandThemeConfig`, Koin DI, MVI ViewModel, Roborazzi test, KMP `commonTest`, XcodeGen `project.yml`, and Play/App Store metadata). `settings.gradle.kts`, CI, and Release CD auto-discover every app under `apps/` with zero central file edits.
 
 ### Fast Selective Gradle Builds (`-PactiveApp`)
-By default, Gradle loads all apps. When working on a single app in a 20+ app portfolio, pass `-PactiveApp` to load only `dexstudio-core-sdk` plus your target app(s):
+By default, Gradle loads all discovered apps. When working on a single app in a 100+ app portfolio, pass `-PactiveApp` to load only `dexstudio-core-sdk` plus your target app(s) (or `-PactiveApp=none` for Core SDK only):
 ```bash
 ./gradlew -PactiveApp=calculator :apps:calculator:android:assembleDebug
 ./gradlew -PactiveApp=apphide,calculator :apps:apphide:shared:jvmTest :apps:calculator:shared:jvmTest
+./gradlew -PactiveApp=none :dexstudio-core-sdk:shared-ui:jvmTest
 ```
 
 ### Running Apps
@@ -88,7 +89,6 @@ open <AppName>.xcodeproj
 
 ---
 
-## Continuous Integration
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request:
-- **Ubuntu runner**: Core SDK & app `jvmTest`, Desktop `compileKotlin`, Android `assembleDebug`, and Roborazzi visual verification.
-- **macOS runner**: iOS simulator `iosSimulatorArm64Test`, XcodeGen project generation, and full `xcodebuild` simulator builds linking the KMP frameworks.
+## Continuous Integration & Per-App Releases
+- **Affected-only CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))**: Uses [`scripts/detect-affected.sh`](scripts/detect-affected.sh) to auto-discover apps under `apps/` and run dynamic matrices with `-PactiveApp`. Changing one app tests only that app's affected platform(s); changing `dexstudio-core-sdk/` runs Core SDK tests plus canary apps (or all apps while `<= 5`).
+- **Per-app Release CD ([`.github/workflows/release-app.yml`](.github/workflows/release-app.yml))**: Triggered by tag (`apps/<slug>/v1.0.0`) or `workflow_dispatch` to build signed Android `.aab`/`.apk` (with optional Google Play upload), Desktop `.deb`/`.dmg`/`.msi`, and iOS Release / TestFlight builds. See [Releasing & Scaling Guide](docs/releasing.md).
